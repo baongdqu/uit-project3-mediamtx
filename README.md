@@ -86,18 +86,20 @@ Mở: **http://localhost:8088/**
 
 | # | Chức năng | Trạng thái | Cách làm / bằng chứng |
 |--:|---|:--:|---|
-| 1 | VOD qua RTMP | ⚠️ | MediaMTX không có thư viện file; dùng HLS cho VOD (hoặc `runOnDemand` + ffmpeg loop) |
+| 1 | VOD qua RTMP | ✅ | `runOnDemand` + ffmpeg trong image tự dựng → `ffprobe rtmp://localhost:1937/vod/sample` ra **h264 1280×720 + aac** |
 | 2 | VOD qua HLS | ✅ | `POST /control/vod/convert?file=…` → `/vod/sample/master.m3u8` (2 mức) |
-| 3 | Livestream qua HLS | ✅ | `/hls/live/index.m3u8` → 200 |
-| 4 | Livestream từ Camera | ✅ | nhận RTSP/WebRTC/RTMP (Larix → `/live`) |
-| 5 | Livestream từ OBS | ✅ | RTMP + auth `obs` |
-| 6 | Restream YouTube | ✅ | `forward` (đã kiểm chứng bằng sink MediaMTX) |
-| 7 | Restream Facebook | ✅ | như trên |
+| 3 | Livestream qua HLS | ✅ | `/hls/live/index.m3u8` → 302 (cookie LL-HLS) → master + `video1_stream.m3u8` có segment |
+| 4 | Livestream từ Camera | ✅ | RTSP publish → path `cam1` online (`rtsp://obs:pass@…:8554/cam1`) |
+| 5 | Livestream từ OBS | ✅ | RTMP + auth `obs` → path `obs-test` online |
+| 6 | Restream YouTube | ✅ | `forward` thật → đích nhận stream (đã kiểm chứng bằng sink MediaMTX) |
+| 7 | Restream Facebook | ✅ | như trên, đẩy **đồng thời nhiều đích** |
 | 8 | ABR chọn độ phân giải | ✅ | 3 rendition 360/720/1080 + master có `RESOLUTION` |
-| 9 | ABR theo mạng | ✅ | master + hls.js `auto` |
+| 9 | ABR theo mạng | ✅ | master có BANDWIDTH khác nhau + hls.js `autoLevelEnabled` |
 | 10 | Record | ✅ | `record: yes` → `recording: true`, file ở `/records/live/` |
 | 11 | Thống kê | ✅ | `/stats/v3/paths/list`, metrics `:9998`, trang Thống kê |
-| 12 | Chức năng khác | ✅ | player tự viết, convert VOD, WebRTC/SRT |
+| 12 | Chức năng khác | ✅ | player tự viết, convert VOD, WebRTC, playback, LL-HLS |
+
+> Kiểm chứng tự động: `py -3 scripts/check.py` → **13/13** (gồm cả hạ tầng).
 
 ---
 
@@ -135,7 +137,57 @@ curl -s localhost:8088/records/           # → live/
 
 ---
 
-## 📡 Restream (forward)
+## 🎞️ VOD qua RTMP — thứ MediaMTX **không** có
+
+MediaMTX chỉ nhận **publisher**, không có khái niệm "thư viện file" như
+`application vod` của nginx-rtmp. Muốn đạt chức năng #1 của đề, ta bù bằng
+hook `runOnDemand`:
+
+```yaml
+paths:
+  ~^vod/([A-Za-z0-9_-]+)$:
+    runOnDemand: >-
+      ffmpeg -re -stream_loop -1 -i /media/vod/$G1.mp4
+      -c copy -f flv "rtmp://127.0.0.1:1935/$MTX_PATH?user=obs&pass=stream2026"
+    runOnDemandCloseAfter: 15s
+```
+
+Kết quả:
+
+```bash
+ffprobe rtmp://localhost:1937/vod/sample
+# codec_name=h264  width=1280  height=720
+# codec_name=aac
+```
+
+Chỉ khi có người xem thì ffmpeg mới chạy (**on-demand**), xem xong 15 s thì tự
+tắt — không tốn CPU khi rảnh.
+
+> Vì hook này cần một tiến trình bên ngoài, mà image chính thức
+> `bluenviron/mediamtx` là **distroless** (không shell, không ffmpeg), project
+> dựng image riêng: `mediamtx/Dockerfile` = **binary chính thức 1.22.1** +
+> ffmpeg trên Debian 13. Không biên dịch lại MediaMTX.
+
+---
+
+## ⚠️ Một cái bẫy nữa: `all_others`
+
+Khi `paths:` có khai báo cụ thể, MediaMTX **từ chối mọi path khác**:
+
+```
+ERR [RTMP] [conn …] closed: path 'obs-test' is not configured
+```
+
+⇒ OBS đặt stream key tuỳ ý sẽ không đẩy được. Phải thêm:
+
+```yaml
+paths:
+  live: …
+  ~^vod/(…)$: …
+  all_others:      # ← áp pathDefaults cho mọi path còn lại
+```
+
+---
 
 Thêm đích bằng API, **không cần restart**:
 
@@ -169,7 +221,7 @@ paths:
 | Độ trễ | 6–12 s | **< 1 s** (WebRTC / LL-HLS) |
 | ABR | có sẵn (`exec_push`) | **tự viết** (worker) |
 | Cấu hình | file + reload | file **hoặc API** (đổi lúc chạy) |
-| Đóng gói | nginx build từ source | 1 image chính thức |
+| Đóng gói | nginx build từ source | binary chính thức + ffmpeg (image tự dựng) |
 | Cài đặt | phức tạp | đơn giản |
 
 ---
@@ -178,11 +230,12 @@ paths:
 
 | Hạn chế | Ghi chú |
 |---|---|
-| **VOD qua RTMP** | MediaMTX không có khái niệm thư viện file; chỉ HLS |
 | 1080p từ nguồn 720p | giữ nguyên 720p (không upscale) — đúng hành vi |
 | Forward tới **host port** trên Windows | container→`host.docker.internal` bị EOF; dùng container trong cùng network hoặc URL công khai |
 | `record: fmp4` | cần player hỗ trợ; hoặc đổi `recordFormat: mpegts` |
 | Không có transcode phần cứng | ffmpeg CPU (có thể thêm `h264_qsv`) |
+| Image tự dựng ~850 MB | vì kèm ffmpeg; bù lại có VOD-RTMP + shell để debug |
+| LL-HLS trả `302` | `/hls/...` → `/live/...?cookieCheck=1`; Caddy đã proxy cả 2 nhánh |
 
 ---
 
@@ -191,13 +244,34 @@ paths:
 ```
 02-mediamtx/
 ├── docker-compose.yml        # mediamtx + abr-worker + caddy (+ test-source)
-├── Caddyfile                 # định tuyến /hls /abr /vod /records /stats /control
-├── config/mediamtx.yml       # cấu hình MediaMTX (api/metrics 0.0.0.0, auth, record)
+├── Caddyfile                 # định tuyến /hls /live /abr /vod /records /stats /control
+├── config/mediamtx.yml       # MediaMTX: auth, api/metrics, record, all_others, VOD runOnDemand
+├── mediamtx/
+│   └── Dockerfile            # binary chính thức 1.22.1 + ffmpeg (Debian 13)
 ├── worker/
 │   ├── abr_worker.py         # ABR transcode + VOD convert + HTTP API
 │   └── Dockerfile
-├── web/                      # player (index.html, app.js, style.css)
+├── scripts/
+│   └── check.py              # kiểm chứng 12 chức năng (13/13)
+├── web/                      # player (index.html, app.js, style.css, poster.svg)
 ├── test-source/              # nguồn giả lập (profile demo)
+├── reports/
+│   └── check-report.json     # kết quả lần chạy gần nhất
 └── docs/
-    └── THONG_TIN_TU_TRAO_DOI.md   # (nội bộ, không public)
+    ├── DOI_CHIEU_DE_BAI.md         # đối chiếu 12 chức năng với đề bài
+    └── THONG_TIN_TU_TRAO_DOI.md    # (nội bộ, không public)
 ```
+
+---
+
+## 🧪 Kiểm chứng
+
+```bash
+cd 02-mediamtx
+py -3 scripts/check.py                     # đủ 12 chức năng → 13/13
+py -3 scripts/check.py --skip-restream     # bỏ 2 mục restream (nhanh)
+```
+
+Script kiểm tra bằng **dữ liệu thật**: `ffprobe` đọc luồng RTMP, `ffmpeg` đẩy
+thử RTSP/RTMP, `docker logs` xác nhận server đích nhận được luồng restream,
+`curl` kiểm tra playlist/segment/metrics.

@@ -1,0 +1,97 @@
+{
+  "total": 13,
+  "passed": 13,
+  "results": [
+    {
+      "num": 0,
+      "title": "Hạ tầng: MediaMTX + API",
+      "ok": true,
+      "detail": "API OK · đang bật: rtsp, rtmp, hls, webrtc, srt, api, metrics",
+      "seconds": 0.1
+    },
+    {
+      "num": 1,
+      "title": "Xem VOD qua RTMP",
+      "ok": true,
+      "detail": "runOnDemand + ffmpeg → h264 1280×720",
+      "seconds": 11.7
+    },
+    {
+      "num": 2,
+      "title": "Xem VOD qua HLS",
+      "ok": true,
+      "detail": "master VOD có 2 mức chất lượng",
+      "seconds": 0.0
+    },
+    {
+      "num": 3,
+      "title": "Xem Livestream qua HLS",
+      "ok": true,
+      "detail": "LL-HLS OK · master 1 variant (video1_stream.m3u8) có segment",
+      "seconds": 3.0
+    },
+    {
+      "num": 4,
+      "title": "Phát Livestream từ Camera (RTSP)",
+      "ok": true,
+      "detail": "RTSP publish → path 'cam1' online",
+      "seconds": 2.0
+    },
+    {
+      "num": 5,
+      "title": "Phát Livestream từ OBS/ffmpeg (RTMP + auth)",
+      "ok": true,
+      "detail": "RTMP + auth obs/stream2026 → path 'obs-test' online",
+      "seconds": 4.1
+    },
+    {
+      "num": 6,
+      "title": "Restream lên YouTube",
+      "ok": true,
+      "detail": "đích youtube nhận 'youtube-demo' (H264+AAC) — đúng cơ chế đẩy sang youtube",
+      "seconds": 9.3
+    },
+    {
+      "num": 7,
+      "title": "Restream lên Facebook",
+      "ok": true,
+      "detail": "đích facebook nhận 'facebook-demo' (H264+AAC) — đúng cơ chế đẩy sang facebook",
+      "seconds": 8.2
+    },
+    {
+      "num": 8,
+      "title": "Adaptive: chọn độ phân giải",
+      "ok": true,
+      "detail": "master 3 mức ['1080', '720', '360'] · segment OK: 1080p, 720p, 360p",
+      "seconds": 0.2
+    },
+    {
+      "num": 9,
+      "title": "Adaptive: tự chuyển theo mạng",
+      "ok": true,
+      "detail": "BANDWIDTH [3000000, 1500000, 600000] (khác nhau) + player tự chọn mức (hls.js auto = True)",
+      "seconds": 0.0
+    },
+    {
+      "num": 10,
+      "title": "Thu (ghi lại) livestream",
+      "ok": true,
+      "detail": "path 'live' đang ghi · /records/live/ có file",
+      "seconds": 0.1
+    },
+    {
+      "num": 11,
+      "title": "Thống kê (API + metrics)",
+      "ok": true,
+      "detail": "1 path (online: ['live']) · metrics OK",
+      "seconds": 0.0
+    },
+    {
+      "num": 12,
+      "title": "Chức năng khác (WebRTC/playback/player/VOD)",
+      "ok": true,
+      "detail": "WebRTC OK · playback OK · player riêng OK · convert VOD OK",
+      "seconds": 0.1
+    }
+  ]
+}

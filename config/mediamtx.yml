@@ -98,3 +98,45 @@ paths:
     source: publisher
     overridePublisher: yes
     maxReaders: 100
+
+  # ---------------------------------------------------------------- VOD RTMP
+  #  Chức năng #1 của đề: "Xem VOD qua RTMP".
+  #
+  #  MediaMTX KHÔNG có khái niệm thư viện file — nó chỉ nhận publisher.
+  #  Cách bù: dùng hook `runOnDemand` để biến 1 file trong /media/vod
+  #  thành 1 publisher tạm, chỉ sinh ra khi có người xem (on-demand).
+  #
+  #  Cách dùng:
+  #     rtmp://<host>:1937/vod/sample      ← tương ứng /media/vod/sample.mp4
+  #     rtmp://<host>:1937/vod/travel
+  #
+  #  Biến môi trường MediaMTX truyền cho lệnh:
+  #     $MTX_PATH = "vod/sample"   $G1 = "sample" (nhóm regex đầu tiên)
+  #
+  #  parameters:
+  #     -re            đọc đúng tốc độ thật (nếu không, ffmpeg đẩy nhanh hết file)
+  #     -stream_loop -1 lặp lại file (người xem xong vẫn còn luồng)
+  #     -c copy        KHÔNG transcode → không tốn CPU, giữ nguyên chất lượng
+  #     runOnDemandCloseAfter: không còn ai xem 15s thì tắt publisher
+  ~^vod/([A-Za-z0-9_-]+)$:
+    runOnDemand: >-
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1
+      -i /media/vod/$G1.mp4
+      -c copy -f flv "rtmp://127.0.0.1:1935/$MTX_PATH?user=obs&pass=stream2026"
+    runOnDemandRestart: yes
+    runOnDemandStartTimeout: 10s
+    runOnDemandCloseAfter: 15s
+    overridePublisher: yes
+    # VOD không cần ghi hình (tránh ghi lặp vô ích vào /data)
+    record: no
+
+  # --------------------------------------------------------- Path còn lại
+  #  MediaMTX chỉ chấp nhận những path ĐƯỢC KHAI BÁO. Thiếu mục này thì
+  #  OBS đặt stream key tuỳ ý (vd `live/abc123`), camera IP, điện thoại…
+  #  đều bị từ chối với lỗi "path '...' is not configured".
+  #
+  #  `all_others` = áp cấu hình mặc định (pathDefaults) cho mọi path khác:
+  #  ai có quyền `publish` thì đẩy vào được, ai có quyền `read` thì xem được.
+  all_others:
+
+
