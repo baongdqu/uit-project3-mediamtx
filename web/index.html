@@ -47,7 +47,7 @@
       <div class="card">
         <h2>🎥 Đẩy luồng vào</h2>
         <div class="field"><label>RTMP (trong LAN)</label>
-          <div class="copy"><input id="in-lan" readonly value="rtmp://localhost:1936/live" />
+          <div class="copy"><input id="in-lan" readonly value="rtmp://localhost:1937/live" />
           <button class="btn" data-copy="in-lan">📋</button></div></div>
         <div class="field"><label>Tài khoản publish</label>
           <div class="copy"><input id="in-cred" readonly value="obs / stream2026" />
@@ -55,7 +55,7 @@
         <div class="field"><label>Lệnh ffmpeg mẫu</label>
           <pre class="code" id="in-cmd">ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=440 \
   -c:v libx264 -preset ultrafast -g 60 -c:a aac \
-  -f flv "rtmp://localhost:1936/live?user=obs&amp;pass=stream2026"</pre>
+  -f flv "rtmp://localhost:1937/live?user=obs&amp;pass=stream2026"</pre>
           <button class="btn" data-copy="in-cmd">📋 Copy</button></div>
         <div class="field"><label>Giao thức khác</label>
           <pre class="code">WebRTC : http://localhost:8889/live
@@ -156,7 +156,7 @@ RTSP   : rtsp://localhost:8554/live</pre></div>
         </tbody>
       </table>
       <h3>Cổng</h3>
-      <pre class="code">RTMP     1936      HLS      8888
+      <pre class="code">RTMP     1937      HLS      8888
 WebRTC   8889      SRT      8890/udp
 Playback 9996      API      9997      Metrics 9998
 Web      8088</pre>

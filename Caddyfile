@@ -16,6 +16,15 @@
 		reverse_proxy mediamtx:8888
 	}
 
+	# ⚠️ MediaMTX (lowLatency HLS) KHÔNG trả playlist ngay mà trả
+	#    302 Location: /live/<ten>/index.m3u8?cookieCheck=1
+	# tức đường dẫn TUYỆT ĐỐI, không mang tiền tố /hls. Nếu không proxy
+	# nhánh này thì trình duyệt quay về "/" và nhận... trang HTML của player
+	# (đúng lỗi 200 text/html đã gặp).
+	handle /live/* {
+		reverse_proxy mediamtx:8888
+	}
+
 	# API thống kê của MediaMTX
 	handle_path /stats/* {
 		reverse_proxy mediamtx:9997

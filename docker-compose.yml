@@ -18,7 +18,13 @@ name: streaming-mediamtx
 services:
   # ---------------- Media server -------------------------------------
   mediamtx:
-    image: bluenviron/mediamtx:1.22.1
+    # Không dùng image gốc vì image đó là distroless (không có ffmpeg),
+    # mà VOD-qua-RTMP cần ffmpeg cho hook `runOnDemand`.
+    # ./mediamtx/Dockerfile = binary chính thức 1.22.1 + ffmpeg (Debian 13).
+    build:
+      context: ./mediamtx
+      dockerfile: Dockerfile
+    image: uit/mediamtx-ffmpeg:1.22.1
     container_name: mtx-server
     restart: unless-stopped
     ports:
@@ -33,6 +39,8 @@ services:
       - ./config/mediamtx.yml:/mediamtx.yml:ro
       - mtx-data:/data
       - mtx-logs:/var/log/mediamtx
+      # thư viện video cho VOD-qua-RTMP (runOnDemand đọc file ở đây)
+      - media-vod:/media/vod:ro
     environment:
       - TZ=Asia/Ho_Chi_Minh
     # Ảnh mediamtx là distroless (không có shell/wget) nên KHÔNG đặt
