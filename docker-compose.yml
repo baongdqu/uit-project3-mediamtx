@@ -1,0 +1,115 @@
+# =====================================================================
+#  PHẦN 2 — Hệ thống Streaming trên nền MediaMTX
+#
+#  Chạy:   docker compose up -d --build
+#  Xem:    http://localhost:8088/
+#
+#  Cổng host (khác phần 1 để chạy SONG SONG được):
+#    1937 → RTMP  (phần 1 dùng 1935, mock-ingest dùng 1936)
+#    8888 → HLS
+#    8889 → WebRTC
+#    8890/udp → SRT
+#    9996 → playback (xem lại bản ghi)
+#    9997 → API     9998 → metrics
+#    8088 → web player (Caddy)
+# =====================================================================
+name: streaming-mediamtx
+
+services:
+  # ---------------- Media server -------------------------------------
+  mediamtx:
+    image: bluenviron/mediamtx:1.22.1
+    container_name: mtx-server
+    restart: unless-stopped
+    ports:
+      - "1937:1935"       # RTMP
+      - "8888:8888"       # HLS
+      - "8889:8889"       # WebRTC
+      - "8890:8890/udp"   # SRT
+      - "9996:9996"       # playback
+      - "9997:9997"       # API
+      - "9998:9998"       # metrics
+    volumes:
+      - ./config/mediamtx.yml:/mediamtx.yml:ro
+      - mtx-data:/data
+      - mtx-logs:/var/log/mediamtx
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+    # Ảnh mediamtx là distroless (không có shell/wget) nên KHÔNG đặt
+    # healthcheck kiểu CMD ở đây được. Worker sẽ tự chờ API sẵn sàng.
+    networks: [mtx]
+
+  # ---------------- Worker: ABR + VOD (MediaMTX không có) ------------
+  abr-worker:
+    build:
+      context: ./worker
+      dockerfile: Dockerfile
+    image: uit/mediamtx-abr-worker:1.0
+    container_name: mtx-worker
+    restart: unless-stopped
+    environment:
+      - MTX_API=http://mediamtx:9997
+      - MTX_RTMP=rtmp://mediamtx:1935
+      - SOURCE_PATH=live
+      - ABR_DIR=/hls
+      - VOD_DIR=/vod
+      - VOD_SRC=/media/vod
+      - WORKER_PORT=8099
+      - TZ=Asia/Ho_Chi_Minh
+    volumes:
+      - abr-hls:/hls
+      - vod-hls:/vod
+      - media-vod:/media/vod
+    depends_on:
+      - mediamtx
+    networks: [mtx]
+
+  # ---------------- Web player (Caddy) -------------------------------
+  web:
+    image: caddy:2-alpine
+    container_name: mtx-web
+    restart: unless-stopped
+    ports:
+      - "8088:8088"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./web:/srv:ro
+      - abr-hls:/hls:ro
+      - vod-hls:/vod:ro
+      - mtx-data:/data:ro
+    depends_on:
+      - mediamtx
+      - abr-worker
+    networks: [mtx]
+
+  # ---------------- Nguồn giả lập (tuỳ chọn) -------------------------
+  test-source:
+    image: uit/mediamtx-test-source:1.0
+    build:
+      context: ./test-source
+      dockerfile: Dockerfile
+    container_name: mtx-test-source
+    restart: unless-stopped
+    profiles: ["demo"]
+    environment:
+      - RTMP_URL=rtmp://mediamtx:1935/live?user=obs&pass=stream2026
+    depends_on:
+      - mediamtx
+    networks: [mtx]
+
+volumes:
+  mtx-data:
+    name: streaming-mtx-data
+  mtx-logs:
+    name: streaming-mtx-logs
+  abr-hls:
+    name: streaming-mtx-abr
+  vod-hls:
+    name: streaming-mtx-vod
+  media-vod:
+    name: streaming-mtx-media
+
+networks:
+  mtx:
+    name: streaming-mtx-net
+    driver: bridge

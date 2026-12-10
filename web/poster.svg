@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1020"/>
+      <stop offset="55%" stop-color="#12304a"/>
+      <stop offset="100%" stop-color="#0b1020"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#g)"/>
+  <g transform="translate(640 330)" opacity=".9">
+    <circle r="86" fill="#22d3ee" opacity=".13"/>
+    <circle r="60" fill="#22d3ee" opacity=".2"/>
+    <path d="M-16 -28 L32 0 L-16 28 Z" fill="#e8ecf8"/>
+  </g>
+  <text x="640" y="470" text-anchor="middle" fill="#93a0c4"
+        font-family="Segoe UI, Arial, sans-serif" font-size="28">🎬 MediaMTX · Project 3</text>
+</svg>

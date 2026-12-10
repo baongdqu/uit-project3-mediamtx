@@ -1,0 +1,53 @@
+# =====================================================================
+#  Caddy cho phần 2 (MediaMTX)
+#  - :8088  phục vụ web player + ghép các nguồn
+#  - /hls/*      → MediaMTX HLS   (:8888)
+#  - /stats/*    → MediaMTX API   (:9997)
+#  - /control/*  → abr-worker     (:8099)
+#  - /abr/*      → file ABR ladder (volume)
+#  - /vod/*      → file VOD HLS    (volume)
+#  - /records/*  → bản ghi MediaMTX (volume)
+# =====================================================================
+:8088 {
+	encode gzip
+
+	# HLS gốc của MediaMTX
+	handle_path /hls/* {
+		reverse_proxy mediamtx:8888
+	}
+
+	# API thống kê của MediaMTX
+	handle_path /stats/* {
+		reverse_proxy mediamtx:9997
+	}
+
+	# Worker: ABR status + convert VOD
+	handle_path /control/* {
+		reverse_proxy abr-worker:8099
+	}
+
+	# ABR ladder do worker sinh
+	handle_path /abr/* {
+		root * /hls
+		file_server
+	}
+
+	# VOD HLS do worker convert
+	handle_path /vod/* {
+		root * /vod
+		file_server
+	}
+
+	# Bản ghi (fmp4) để tải/xem lại
+	handle_path /records/* {
+		root * /data/recordings
+		file_server browse
+	}
+
+	# Web player
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

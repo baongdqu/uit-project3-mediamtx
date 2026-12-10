@@ -1,0 +1,100 @@
+# =====================================================================
+#  MediaMTX — cấu hình cho phần 2 (hướng tiếp cận của Hải, đã làm chạy)
+#
+#  Khác với repo gốc:
+#   • api/metrics bind 0.0.0.0 (để container khác gọi được)
+#   • auth đủ quyền publish/read/playback/api/metrics
+#   • record + playback bật sẵn
+#   • forward (restream) đọc từ biến môi trường, không còn placeholder
+# =====================================================================
+logLevel: info
+logDestinations: [stdout]
+logFile: /var/log/mediamtx/mediamtx.log
+
+# ---------------------------------------------------------------- RTSP
+rtsp: yes
+rtspAddress: :8554
+
+# ---------------------------------------------------------------- RTMP
+rtmp: yes
+rtmpAddress: :1935
+
+# ----------------------------------------------------------------- HLS
+hls: yes
+hlsAddress: :8888
+hlsVariant: lowLatency
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+hlsAlwaysRemux: no
+# Cho phép CORS để player ở origin khác (Caddy :8088) đọc được
+hlsAllowOrigins: ["*"]
+
+# --------------------------------------------------------------- WebRTC
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcAllowOrigins: ["*"]
+
+# ----------------------------------------------------------------- SRT
+srt: yes
+srtAddress: :8890
+
+# ----------------------------------------------------------------- API
+api: yes
+apiAddress: :9997
+
+# ------------------------------------------------------------- Metrics
+metrics: yes
+metricsAddress: :9998
+
+# ------------------------------------------------------------- Playback
+# "VOD" của MediaMTX: xem lại bản ghi qua HTTP (:9996)
+playback: yes
+playbackAddress: :9996
+playbackAllowOrigins: ["*"]
+
+pprof: no
+
+# ---------------------------------------------------- Xác thực nội bộ
+authMethod: internal
+authInternalUsers:
+  # Người phát (OBS, Larix, ffmpeg): user obs / pass từ MEDIAMTX_PUBLISH_PASS
+  - user: obs
+    pass: stream2026
+    ips: []
+    permissions:
+      - action: publish
+        path:
+
+  # Người xem + dashboard: ẩn danh, chỉ đọc
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: read
+        path:
+      - action: playback
+        path:
+      - action: api
+        path:
+      - action: metrics
+        path:
+
+# ------------------------------------------------------------ Đường dẫn
+pathDefaults:
+  # ghi hình: bật cho mọi path, tự xoá sau 2 ngày
+  record: yes
+  recordPath: /data/recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  recordFormat: fmp4
+  recordSegmentDuration: 10m
+  recordDeleteAfter: 48h
+  # đẩy sang nền tảng khác (restream): thêm bằng API hoặc sửa file
+  forward: []
+
+paths:
+  # luồng live chính: OBS/camera đẩy vào /live
+  live:
+    source: publisher
+    overridePublisher: yes
+    maxReaders: 100

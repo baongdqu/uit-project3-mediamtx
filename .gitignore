@@ -1,0 +1,39 @@
+# =====================================================================
+#  02-mediamtx — .gitignore
+# =====================================================================
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Media sinh ra khi chạy (volume nằm trong Docker, không ở đây)
+media/
+*.flv
+*.ts
+*.m3u8
+!web/*.m3u8
+
+# Log
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# Tạm
+*.tmp
+*.bak
+~$*
+
+# ---------------------------------------------------------------------
+#  NỘI BỘ — tổng hợp từ trao đổi riêng, không public
+# ---------------------------------------------------------------------
+docs/THONG_TIN_TU_TRAO_DOI.md
+
+# Cache
+.pytest_cache/
+node_modules/

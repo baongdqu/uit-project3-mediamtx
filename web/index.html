@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>🎬 Streaming trên MediaMTX — Project 3</title>
+<link rel="stylesheet" href="/style.css" />
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">🎬</span>
+    <div>
+      <h1>Streaming trên MediaMTX</h1>
+      <p>Phần 2 · Project 3 · UIT</p>
+    </div>
+  </div>
+  <div class="status-pills">
+    <span class="pill" id="pill-srv">⚪ …</span>
+    <span class="pill" id="pill-live">📡 0 luồng</span>
+    <button class="btn ghost" id="btn-refresh">🔄</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-tab="live">📡 Live</button>
+  <button class="tab" data-tab="abr">📶 Adaptive</button>
+  <button class="tab" data-tab="vod">🎞️ VOD</button>
+  <button class="tab" data-tab="stats">📊 Thống kê</button>
+  <button class="tab" data-tab="guide">📚 Hướng dẫn</button>
+</nav>
+
+<main>
+  <!-- ============ LIVE ============ -->
+  <section class="panel active" id="panel-live">
+    <div class="grid-2">
+      <div class="card player-card">
+        <h2>📡 Livestream (HLS của MediaMTX)</h2>
+        <div class="video-wrap">
+          <video id="live" controls playsinline muted poster="/poster.svg"></video>
+          <div class="overlay" id="live-ov">⏳ Chưa có luồng live</div>
+        </div>
+        <p class="hint" id="live-url"></p>
+      </div>
+      <div class="card">
+        <h2>🎥 Đẩy luồng vào</h2>
+        <div class="field"><label>RTMP (trong LAN)</label>
+          <div class="copy"><input id="in-lan" readonly value="rtmp://localhost:1936/live" />
+          <button class="btn" data-copy="in-lan">📋</button></div></div>
+        <div class="field"><label>Tài khoản publish</label>
+          <div class="copy"><input id="in-cred" readonly value="obs / stream2026" />
+          <button class="btn" data-copy="in-cred">📋</button></div></div>
+        <div class="field"><label>Lệnh ffmpeg mẫu</label>
+          <pre class="code" id="in-cmd">ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=440 \
+  -c:v libx264 -preset ultrafast -g 60 -c:a aac \
+  -f flv "rtmp://localhost:1936/live?user=obs&amp;pass=stream2026"</pre>
+          <button class="btn" data-copy="in-cmd">📋 Copy</button></div>
+        <div class="field"><label>Giao thức khác</label>
+          <pre class="code">WebRTC : http://localhost:8889/live
+SRT    : srt://localhost:8890?streamid=publish:live
+RTSP   : rtsp://localhost:8554/live</pre></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ABR ============ -->
+  <section class="panel" id="panel-abr">
+    <div class="grid-2">
+      <div class="card player-card">
+        <div class="card-head">
+          <h2>📶 Adaptive Streaming</h2>
+          <span class="badge" id="abr-badge">—</span>
+        </div>
+        <div class="video-wrap">
+          <video id="abr" controls playsinline muted poster="/poster.svg"></video>
+          <div class="overlay" id="abr-ov">⏳ Cần luồng live để tạo ABR</div>
+        </div>
+        <div class="player-bar">
+          <label class="q">Chất lượng:
+            <select id="q" class="select small"><option value="-1">🔄 Tự động</option></select>
+          </label>
+          <span class="hint" id="abr-url"></span>
+        </div>
+        <div class="info" id="abr-info"></div>
+      </div>
+      <div class="card">
+        <h2>📐 Thang chất lượng</h2>
+        <table class="table">
+          <thead><tr><th>Mức</th><th>Bitrate</th><th>Trạng thái</th></tr></thead>
+          <tbody id="abr-table"></tbody>
+        </table>
+        <p class="muted" style="margin-top:12px">
+          MediaMTX <b>không tự transcode</b> — worker ffmpeg tạo 3 rendition và
+          ghi master playlist. Đây là phần phải tự thêm.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VOD ============ -->
+  <section class="panel" id="panel-vod">
+    <div class="grid-2">
+      <div class="card player-card">
+        <h2>🎞️ VOD (HLS)</h2>
+        <div class="video-wrap">
+          <video id="vod" controls playsinline poster="/poster.svg"></video>
+          <div class="overlay" id="vod-ov">🕐 Chọn video</div>
+        </div>
+        <p class="hint" id="vod-url"></p>
+      </div>
+      <div class="card">
+        <h2>📼 Video có sẵn</h2>
+        <div id="vod-list" class="list"></div>
+        <h3>🔁 Convert thêm</h3>
+        <select id="vod-src" class="select"></select>
+        <div class="row" style="margin-top:8px">
+          <button class="btn primary" id="btn-convert">▶️ Convert</button>
+        </div>
+        <pre class="code small" id="vod-log"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATS ============ -->
+  <section class="panel" id="panel-stats">
+    <div class="card">
+      <div class="card-head">
+        <h2>📊 Thống kê từ MediaMTX API</h2>
+        <a class="btn ghost" href="http://localhost:9997/v3/paths/list" target="_blank">🔗 /v3/paths/list</a>
+      </div>
+      <table class="table">
+        <thead><tr><th>Path</th><th>Online</th><th>Codec</th><th>Reader</th><th>Đang ghi</th></tr></thead>
+        <tbody id="stats-table"><tr><td colspan="5" class="muted center">Chưa có dữ liệu</td></tr></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>⏺️ Bản ghi (playback)</h2>
+      <p class="muted">Xem lại qua playback server của MediaMTX (:9996) hoặc tải ở <code>/records/</code>.</p>
+      <pre class="code">curl "http://localhost:9996/list?path=live"</pre>
+    </div>
+  </section>
+
+  <!-- ============ GUIDE ============ -->
+  <section class="panel" id="panel-guide">
+    <div class="card">
+      <h2>📚 Phần 2 khác phần 1 thế nào</h2>
+      <table class="table">
+        <thead><tr><th>Tiêu chí</th><th>Phần 1 — nginx-rtmp</th><th>Phần 2 — MediaMTX</th></tr></thead>
+        <tbody>
+          <tr><td>Giao thức</td><td>RTMP, HLS</td><td>RTMP, HLS, <b>WebRTC</b>, RTSP, <b>SRT</b></td></tr>
+          <tr><td>Độ trễ</td><td>6–12 s</td><td><b>&lt; 1 s</b> (WebRTC / LL-HLS)</td></tr>
+          <tr><td>Transcode ABR</td><td>có sẵn (<code>exec_push</code>)</td><td>phải tự thêm (worker ffmpeg)</td></tr>
+          <tr><td>Cấu hình</td><td>file + reload</td><td>file, hoặc đổi qua API</td></tr>
+        </tbody>
+      </table>
+      <h3>Cổng</h3>
+      <pre class="code">RTMP     1936      HLS      8888
+WebRTC   8889      SRT      8890/udp
+Playback 9996      API      9997      Metrics 9998
+Web      8088</pre>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>
